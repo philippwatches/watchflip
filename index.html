@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Watch Flip Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap');
+:root{--bg:#0E0E0F;--bg2:#161618;--bg3:#1E1E21;--border:#2A2A2E;--border2:#333338;--text:#E8E8EA;--text2:#888890;--text3:#55555C;--accent:#7C6AF7;--accent2:#5B52D4;--green:#3DD68C;--amber:#F0A842;--amber-dim:#3D2A10;--red:#F06060;--pink:#E91E8C;--font-serif:'Instrument Serif',Georgia,serif;--font-sans:'DM Sans',system-ui,sans-serif;--font-mono:'DM Mono',monospace;--radius:10px;--radius-sm:6px;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:14px;min-height:100vh;}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--bg2)}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+.shell{display:flex;height:100vh;overflow:hidden;}
+.sidebar{width:220px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.content{flex:1;overflow-y:auto;padding:24px;}
+.logo{padding:24px 20px 20px;border-bottom:1px solid var(--border);}
+.logo-title{font-family:var(--font-serif);font-size:22px;letter-spacing:-0.3px;}
+.logo-sub{font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.1em;margin-top:3px;}
+.nav{padding:12px 10px;flex:1;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--radius-sm);cursor:pointer;color:var(--text2);font-size:13px;border:none;background:none;width:100%;text-align:left;transition:all 0.15s;margin-bottom:2px;}
+.nav-item:hover{background:var(--bg3);color:var(--text);}
+.nav-item.active{background:rgba(124,106,247,0.15);color:var(--accent);}
+.nav-item svg{width:16px;height:16px;flex-shrink:0;}
+.sidebar-footer{padding:16px 12px;border-top:1px solid var(--border);}
+.db-stat{font-family:var(--font-mono);font-size:11px;color:var(--text3);}
+.db-stat span{color:var(--accent);}
+.topbar{padding:16px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;background:var(--bg);}
+.topbar-title{font-size:15px;font-weight:500;flex:1;}
+.load-btn{display:flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--radius-sm);border:1px solid var(--accent2);background:rgba(124,106,247,0.1);color:var(--accent);font-size:13px;cursor:pointer;font-family:var(--font-sans);transition:all 0.15s;}
+.load-btn:hover{background:rgba(124,106,247,0.2);}
+.load-btn:disabled{opacity:0.4;cursor:not-allowed;}
+.progress-wrap{padding:0 24px;background:var(--bg);}
+.progress-bar{height:2px;background:var(--bg3);border-radius:1px;overflow:hidden;}
+.progress-fill{height:100%;background:var(--accent);border-radius:1px;transition:width 0.4s ease;width:0%;}
+.status-text{font-family:var(--font-mono);font-size:11px;color:var(--text3);padding:6px 0;min-height:28px;display:flex;align-items:center;gap:6px;}
+.search-box-wrap{margin-bottom:20px;}
+.search-box-label{font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:8px;}
+.search-box-row{display:flex;gap:8px;}
+.search-box-input{flex:1;font-size:14px;height:42px;padding:0 16px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-family:var(--font-sans);outline:none;transition:border-color 0.15s;}
+.search-box-input:focus{border-color:var(--accent);}
+.search-box-input::placeholder{color:var(--text3);}
+.search-box-btn{height:42px;padding:0 20px;border-radius:var(--radius);border:1px solid var(--accent2);background:rgba(124,106,247,0.15);color:var(--accent);font-size:13px;cursor:pointer;font-family:var(--font-sans);font-weight:500;transition:all 0.15s;white-space:nowrap;}
+.search-box-btn:hover{background:rgba(124,106,247,0.25);}
+.search-box-btn:disabled{opacity:0.4;cursor:not-allowed;}
+.search-hint{font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-top:6px;}
+.search-result-card{background:linear-gradient(135deg,rgba(124,106,247,0.12) 0%,rgba(61,214,140,0.05) 100%);border:1px solid rgba(124,106,247,0.35);border-radius:var(--radius);padding:16px;margin-bottom:20px;display:none;}
+.filter-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+.filter-row input,.filter-row select{font-size:13px;height:34px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-family:var(--font-sans);outline:none;}
+.filter-row input{flex:1;min-width:140px;}
+.filter-row input::placeholder{color:var(--text3);}
+.sort-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;}
+.sb{font-size:11px;padding:4px 10px;border-radius:var(--radius-sm);border:1px solid var(--border);background:none;cursor:pointer;color:var(--text3);font-family:var(--font-mono);transition:all 0.15s;}
+.sb:hover{border-color:var(--border2);color:var(--text2);}
+.sb.active{border-color:var(--accent);background:rgba(124,106,247,0.1);color:var(--accent);}
+.count{font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-bottom:12px;}
+.grid-detail-wrap{display:grid;grid-template-columns:1fr;gap:16px;}
+.grid-detail-wrap.open{grid-template-columns:1fr 340px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;}
+.grid-detail-wrap.open .grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));}
+.wc{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;cursor:pointer;transition:all 0.15s;position:relative;overflow:hidden;}
+.wc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:transparent;transition:background 0.15s;}
+.wc:hover{border-color:var(--border2);}
+.wc:hover::before{background:var(--border2);}
+.wc.sel{border-color:var(--accent);background:rgba(124,106,247,0.05);}
+.wc.sel::before{background:var(--accent);}
+.wc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+.wc-name{font-size:13px;font-weight:500;line-height:1.3;}
+.wc-brand{font-size:11px;color:var(--text3);margin-top:2px;font-family:var(--font-mono);}
+.badge{font-size:10px;font-weight:500;padding:3px 8px;border-radius:4px;font-family:var(--font-mono);white-space:nowrap;}
+.hot{background:rgba(61,214,140,0.15);color:var(--green);border:1px solid rgba(61,214,140,0.25);}
+.mid{background:rgba(124,106,247,0.15);color:var(--accent);border:1px solid rgba(124,106,247,0.25);}
+.low{background:var(--bg3);color:var(--text3);border:1px solid var(--border);}
+.new-s{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(240,168,66,0.25);}
+.uncertain{background:rgba(240,168,66,0.1);color:var(--amber);border:1px solid rgba(240,168,66,0.2);}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:10px;}
+.met{background:var(--bg3);border-radius:var(--radius-sm);padding:6px 8px;}
+.ml{font-size:10px;color:var(--text3);font-family:var(--font-mono);}
+.mv{font-size:12px;font-weight:500;margin-top:2px;font-family:var(--font-mono);}
+.mv.g{color:var(--green);}
+.mv.p{color:var(--accent);}
+.mv.a{color:var(--amber);}
+.srcs{display:flex;gap:4px;flex-wrap:wrap;}
+.src-tag{font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid var(--border);color:var(--text3);font-family:var(--font-mono);}
+.detail-panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;position:sticky;top:0;max-height:calc(100vh - 120px);overflow-y:auto;display:none;}
+.detail-panel.open{display:block;}
+.dp-head{padding:16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start;background:var(--bg3);}
+.dp-name{font-family:var(--font-serif);font-size:20px;letter-spacing:-0.3px;}
+.dp-brand{font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-top:3px;}
+.close-btn{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);width:28px;height:28px;cursor:pointer;color:var(--text2);font-size:14px;display:flex;align-items:center;justify-content:center;}
+.dp-body{padding:16px;}
+.dp-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px;}
+.ds{background:var(--bg3);border-radius:var(--radius-sm);padding:10px 12px;}
+.dsl{font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:3px;}
+.dsv{font-size:18px;font-weight:500;font-family:var(--font-mono);}
+.dsv.g{color:var(--green);}
+.dsv.p{color:var(--accent);}
+.dsv.a{color:var(--amber);}
+.chart-label{font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:8px;}
+.chart-wrap{position:relative;width:100%;height:130px;margin-bottom:16px;}
+.search-section-label{font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:8px;}
+.search-btns{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+.search-btn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);cursor:pointer;color:var(--text);width:100%;text-align:left;transition:all 0.15s;font-family:var(--font-sans);font-size:13px;}
+.search-btn:hover{border-color:var(--accent);background:var(--bg);transform:translateX(2px);}
+.sbi{width:24px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;font-family:var(--font-mono);}
+.sbi-ka{background:#1967D2;color:#fff;}
+.sbi-eb{background:#E65100;color:#fff;}
+.sbi-ch{background:#1B5E20;color:#fff;}
+.sbi-vt{background:#09B1BA;color:#fff;}
+.sbtn-label{flex:1;font-size:12px;}
+.sbtn-sub{font-size:10px;color:var(--text3);font-family:var(--font-mono);}
+.sbtn-arrow{font-size:14px;color:var(--text3);}
+.dp-tags{display:flex;gap:4px;flex-wrap:wrap;}
+.dp-tag{font-size:10px;padding:2px 8px;border-radius:4px;border:1px solid var(--border);color:var(--text3);font-family:var(--font-mono);}
+.confidence-bar{margin-bottom:14px;}
+.cb-label{font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px;display:flex;justify-content:space-between;}
+.cb-track{height:4px;background:var(--bg3);border-radius:2px;overflow:hidden;}
+.cb-fill{height:100%;border-radius:2px;transition:width 0.4s;}
+.empty{padding:3rem;text-align:center;color:var(--text3);font-family:var(--font-mono);font-size:12px;}
+.spinner{display:inline-block;width:10px;height:10px;border:2px solid var(--accent);border-top-color:transparent;border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.divider{border:none;border-top:1px solid var(--border);margin:20px 0;}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-title">Flip<br>Tracker</div>
+      <div class="logo-sub">WATCH MARKET</div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" onclick="switchTab('all')" id="nav-all">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        <span>Alle Uhren</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('search')" id="nav-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>Uhr suchen</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('filter')" id="nav-filter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        <span>Filter</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('top')" id="nav-top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span>Top Flips</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('fav')" id="nav-fav">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span>Favoriten</span>
+        <span style="margin-left:auto;background:var(--amber);color:#000;font-size:10px;font-weight:500;padding:1px 6px;border-radius:10px;font-family:var(--font-mono);display:none" id="fav-badge">0</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('fake')" id="nav-fake">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Fake-Check</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('negotiate')" id="nav-negotiate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Verhandlung</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('listing')" id="nav-listing">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        <span>Inserat</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('calc')" id="nav-calc">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
+        <span>Rechner</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('portfolio')" id="nav-portfolio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/></svg>
+        <span>Portfolio</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('settings')" id="nav-settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>API Key</span>
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="db-stat">Modelle: <span id="total-count">20</span></div>
+      <div class="db-stat" style="margin-top:3px">API: <span id="api-status">—</span></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">Alle Uhren</div>
+      <button class="load-btn" id="load-btn" onclick="loadMore()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        Mehr laden
+      </button>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+      <div class="status-text" id="status"></div>
+    </div>
+    <div class="content">
+
+      <div id="tab-all">
+        <div class="sort-row" id="sort-all"></div>
+        <div class="count" id="cnt-all"></div>
+        <div class="grid-detail-wrap" id="layout-all">
+          <div><div class="grid" id="grid-all"></div></div>
+          <div class="detail-panel" id="detail-all"></div>
+        </div>
+      </div>
+
+      <div id="tab-search" style="display:none">
+        <div id="no-key-warning" style="display:none;background:rgba(240,168,66,0.08);border:1px solid rgba(240,168,66,0.3);border-radius:10px;padding:16px;margin-bottom:20px;font-family:var(--font-mono);font-size:12px;color:var(--amber)">
+          ⚠ Kein API Key — geh zu "API Key" in der Sidebar.
+        </div>
+        <div class="search-box-wrap">
+          <div class="search-box-label">JEDE UHR NACHSCHLAGEN — AI SUCHT MARKTDATEN IN ECHTZEIT</div>
+          <div class="search-box-row">
+            <input type="text" class="search-box-input" id="custom-search-input"
+              placeholder="z.B. Rolex Submariner, Patek Nautilus, G-Shock DW-5600..."
+              onkeydown="if(event.key==='Enter') lookupWatch()">
+            <button class="search-box-btn" id="custom-search-btn" onclick="lookupWatch()">Nachschlagen →</button>
+          </div>
+          <div class="search-hint">// Preise basieren auf echten Chrono24/eBay/Vinted Marktdaten · Konfidenz wird angezeigt</div>
+        </div>
+        <div class="search-result-card" id="search-result-card"></div>
+        <div class="divider"></div>
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:12px;">BEREITS NACHGESCHLAGEN</div>
+        <div class="grid-detail-wrap" id="layout-search">
+          <div><div class="grid" id="grid-search"><div class="empty">// Noch keine Suchanfragen</div></div></div>
+          <div class="detail-panel" id="detail-search"></div>
+        </div>
+      </div>
+
+      <div id="tab-filter" style="display:none">
+        <div class="filter-row">
+          <input type="text" id="fs" placeholder="Modell oder Marke..." oninput="applyF()">
+          <select id="fb" onchange="applyF()"><option value="">Alle Marken</option></select>
+          <select id="ft" onchange="applyF()"><option value="">Alle Typen</option></select>
+          <select id="fbg" onchange="applyF()">
+            <option value="">Alle Budgets</option>
+            <option value="0-80">Unter 80€</option>
+            <option value="80-200">80–200€</option>
+            <option value="200-500">200–500€</option>
+            <option value="500-99999">Über 500€</option>
+          </select>
+          <select id="fsc" onchange="applyF()">
+            <option value="">Alle Scores</option>
+            <option value="hot">Hot Flip</option>
+            <option value="mid">Solide</option>
+            <option value="low">Nische</option>
+          </select>
+        </div>
+        <div class="sort-row" id="sort-filter"></div>
+        <div class="count" id="cnt-filter"></div>
+        <div class="grid-detail-wrap" id="layout-filter">
+          <div><div class="grid" id="grid-filter"></div></div>
+          <div class="detail-panel" id="detail-filter"></div>
+        </div>
+      </div>
+
+      <div id="tab-top" style="display:none">
+        <div class="sort-row" id="sort-top"></div>
+        <div class="count" id="cnt-top"></div>
+        <div class="grid-detail-wrap" id="layout-top">
+          <div><div class="grid" id="grid-top"></div></div>
+          <div class="detail-panel" id="detail-top"></div>
+        </div>
+      </div>
+
+      <!-- FAVORITEN TAB -->
+      <div id="tab-fav" style="display:none">
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:12px">FAVORITEN — GEMERKTE UHREN</div>
+        <div class="sort-row" id="sort-fav"></div>
+        <div class="count" id="cnt-fav"></div>
+        <div class="grid-detail-wrap" id="layout-fav">
+          <div><div class="grid" id="grid-fav"></div></div>
+          <div class="detail-panel" id="detail-fav"></div>
+        </div>
+      </div>
+
+      <!-- FAKE CHECK TAB -->
+      <div id="tab-fake" style="display:none">
+        <div style="max-width:640px">
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:16px">FAKE-ERKENNUNG — FOTO HOCHLADEN & AI ANALYSIERT</div>
+
+          <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:12px">
+            <!-- Model name -->
+            <div style="margin-bottom:12px">
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:6px">MODELL (optional — hilft der AI)</div>
+              <input type="text" id="fake-model" placeholder="z.B. Rolex Submariner 124060, Seiko SKX007..."
+                style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-sans);outline:none">
+            </div>
+
+            <!-- Drop zone -->
+            <div id="fake-dropzone"
+              onclick="document.getElementById('fake-file-input').click()"
+              ondragover="event.preventDefault();this.style.borderColor='var(--accent)'"
+              ondragleave="this.style.borderColor='var(--border2)'"
+              ondrop="handleFakeDrop(event)"
+              style="border:2px dashed var(--border2);border-radius:var(--radius);padding:32px;text-align:center;cursor:pointer;transition:border-color 0.15s;margin-bottom:12px">
+              <div style="font-size:28px;margin-bottom:8px">📸</div>
+              <div style="font-size:13px;font-weight:500;margin-bottom:4px">Foto(s) hierher ziehen oder klicken</div>
+              <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3)">JPG, PNG — Zifferblatt, Gehäuse, Rückseite, Krone</div>
+              <input type="file" id="fake-file-input" accept="image/*" multiple style="display:none" onchange="handleFakeFiles(this.files)">
+            </div>
+
+            <!-- Preview -->
+            <div id="fake-previews" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
+
+            <button onclick="runFakeCheck()" id="fake-btn"
+              style="width:100%;height:44px;border-radius:var(--radius);border:1px solid rgba(240,168,66,0.4);background:rgba(240,168,66,0.1);color:var(--amber);font-size:14px;cursor:pointer;font-family:var(--font-sans);font-weight:500">
+              🔍 Jetzt analysieren
+            </button>
+          </div>
+
+          <div id="fake-result" style="display:none;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:12px">
+            <div id="fake-result-inner"></div>
+          </div>
+
+          <div id="fake-history" style="margin-top:8px"></div>
+        </div>
+      </div>
+
+      <!-- NEGOTIATE TAB -->
+      <div id="tab-negotiate" style="display:none">
+        <div style="max-width:600px">
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:16px">VERHANDLUNGS-ASSISTENT — AI SCHREIBT DEINE NACHRICHT</div>
+          <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:12px;display:grid;gap:12px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">MODELL</div>
+                <input id="neg-model" type="text" placeholder="z.B. Seiko SKX007" style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-sans);outline:none">
+              </div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">PLATTFORM</div>
+                <select id="neg-platform" style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-sans);outline:none">
+                  <option>Kleinanzeigen</option><option>eBay</option><option>Vinted</option><option>Chrono24</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">ANGEFORDERTER PREIS (€)</div>
+                <input id="neg-ask" type="number" placeholder="200" style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+              </div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">DEIN ZIELPREIS (€)</div>
+                <input id="neg-target" type="number" placeholder="150" style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+              </div>
+            </div>
+            <div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">TON DER NACHRICHT</div>
+              <div style="display:flex;gap:6px">
+                <button onclick="setNegTone('freundlich')" id="tone-freundlich" class="tone-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--accent);background:rgba(124,106,247,0.15);color:var(--accent)">😊 Freundlich</button>
+                <button onclick="setNegTone('direkt')" id="tone-direkt" class="tone-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">💼 Direkt</button>
+                <button onclick="setNegTone('skeptisch')" id="tone-skeptisch" class="tone-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">🤔 Skeptisch</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">ZUSATZINFO (optional)</div>
+              <input id="neg-extra" type="text" placeholder="z.B. Kratzer auf dem Gehäuse, kein Originalband..." style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-sans);outline:none">
+            </div>
+            <button onclick="runNegotiate()" id="neg-btn" style="height:42px;border-radius:var(--radius);border:1px solid var(--accent2);background:rgba(124,106,247,0.15);color:var(--accent);font-size:14px;cursor:pointer;font-family:var(--font-sans);font-weight:500">💬 Nachricht generieren</button>
+          </div>
+          <div id="neg-result" style="display:none;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px">
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:10px">DEINE NACHRICHT</div>
+            <div id="neg-msg" style="font-size:13px;line-height:1.7;white-space:pre-wrap;background:var(--bg3);border-radius:8px;padding:14px;margin-bottom:12px;border:1px solid var(--border)"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button onclick="copyNegMsg()" style="padding:8px 16px;border-radius:6px;border:1px solid var(--border2);background:none;color:var(--text2);font-size:12px;cursor:pointer;font-family:var(--font-mono)">📋 Kopieren</button>
+              <div id="neg-tip" style="font-family:var(--font-mono);font-size:11px;color:var(--text3);display:flex;align-items:center;padding:0 8px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LISTING TAB -->
+      <div id="tab-listing" style="display:none">
+        <div style="max-width:600px">
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:16px">INSERAT-GENERATOR — PROFESSIONELLER VERKAUFSTEXT</div>
+          <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:12px;display:grid;gap:12px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">MODELL</div>
+                <input id="lst-model" type="text" placeholder="z.B. Seiko SKX007" style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-sans);outline:none">
+              </div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">VERKAUFSPREIS (€)</div>
+                <input id="lst-price" type="number" placeholder="280" style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+              </div>
+            </div>
+            <div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">ZUSTAND</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button onclick="setCondition('neuwertig')" id="cond-neuwertig" class="cond-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--accent);background:rgba(124,106,247,0.15);color:var(--accent)">✨ Neuwertig</button>
+                <button onclick="setCondition('sehr gut')" id="cond-sehr gut" class="cond-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">👍 Sehr gut</button>
+                <button onclick="setCondition('gut')" id="cond-gut" class="cond-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">✓ Gut</button>
+                <button onclick="setCondition('akzeptabel')" id="cond-akzeptabel" class="cond-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">~ Akzeptabel</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">PLATTFORM</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button onclick="setLstPlatform('Kleinanzeigen')" id="lst-plat-Kleinanzeigen" class="lst-plat-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--accent);background:rgba(124,106,247,0.15);color:var(--accent)">Kleinanzeigen</button>
+                <button onclick="setLstPlatform('eBay')" id="lst-plat-eBay" class="lst-plat-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">eBay</button>
+                <button onclick="setLstPlatform('Vinted')" id="lst-plat-Vinted" class="lst-plat-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">Vinted</button>
+                <button onclick="setLstPlatform('Chrono24')" id="lst-plat-Chrono24" class="lst-plat-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">Chrono24</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">BESONDERHEITEN (optional)</div>
+              <input id="lst-extra" type="text" placeholder="z.B. Originalbox vorhanden, frisch gewartet, zweites Band dabei..." style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-sans);outline:none">
+            </div>
+            <button onclick="runListing()" id="lst-btn" style="height:42px;border-radius:var(--radius);border:1px solid var(--accent2);background:rgba(124,106,247,0.15);color:var(--accent);font-size:14px;cursor:pointer;font-family:var(--font-sans);font-weight:500">✍️ Inserat generieren</button>
+          </div>
+          <div id="lst-result" style="display:none;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px">
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:6px">TITEL</div>
+            <div id="lst-title" style="font-size:15px;font-weight:500;background:var(--bg3);border-radius:6px;padding:10px 14px;margin-bottom:14px;border:1px solid var(--border)"></div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:6px">BESCHREIBUNG</div>
+            <div id="lst-desc" style="font-size:13px;line-height:1.7;white-space:pre-wrap;background:var(--bg3);border-radius:8px;padding:14px;margin-bottom:12px;border:1px solid var(--border)"></div>
+            <div style="display:flex;gap:8px">
+              <button onclick="copyLstTitle()" style="padding:8px 16px;border-radius:6px;border:1px solid var(--border2);background:none;color:var(--text2);font-size:12px;cursor:pointer;font-family:var(--font-mono)">📋 Titel kopieren</button>
+              <button onclick="copyLstDesc()" style="padding:8px 16px;border-radius:6px;border:1px solid var(--border2);background:none;color:var(--text2);font-size:12px;cursor:pointer;font-family:var(--font-mono)">📋 Text kopieren</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CALCULATOR TAB -->
+      <div id="tab-calc" style="display:none">
+        <div style="max-width:520px">
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:16px">GEWINN-RECHNER — ECHTE MARGE NACH ALLEN KOSTEN</div>
+
+          <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:12px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">EINKAUFSPREIS (€)</div>
+                <input type="number" id="calc-buy" placeholder="150" oninput="calcProfit()" style="width:100%;font-size:16px;height:42px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+              </div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">VERKAUFSPREIS (€)</div>
+                <input type="number" id="calc-sell" placeholder="320" oninput="calcProfit()" style="width:100%;font-size:16px;height:42px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+              </div>
+            </div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:8px">PLATTFORM</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">
+              <button onclick="setPlatform('kleinanzeigen')" id="plat-kleinanzeigen" class="plat-btn active-plat" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--accent);background:rgba(124,106,247,0.15);color:var(--accent)">Kleinanzeigen</button>
+              <button onclick="setPlatform('ebay')" id="plat-ebay" class="plat-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">eBay (13%)</button>
+              <button onclick="setPlatform('chrono24')" id="plat-chrono24" class="plat-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">Chrono24 (6.5%)</button>
+              <button onclick="setPlatform('vinted')" id="plat-vinted" class="plat-btn" style="padding:6px 12px;border-radius:6px;font-size:12px;font-family:var(--font-mono);cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text3)">Vinted (5%)</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">VERSANDKOSTEN (€)</div>
+                <input type="number" id="calc-ship" placeholder="6" value="6" oninput="calcProfit()" style="width:100%;font-size:14px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+              </div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px">SONSTIGE KOSTEN (€)</div>
+                <input type="number" id="calc-other" placeholder="0" value="0" oninput="calcProfit()" style="width:100%;font-size:14px;height:36px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+              </div>
+            </div>
+          </div>
+
+          <!-- Result -->
+          <div id="calc-result" style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;display:none">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px">
+              <div style="background:var(--bg3);border-radius:8px;padding:12px">
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">PLATTFORM-GEBÜHR</div>
+                <div id="cr-fee" style="font-size:18px;font-weight:500;font-family:var(--font-mono);color:var(--red)"></div>
+              </div>
+              <div style="background:var(--bg3);border-radius:8px;padding:12px">
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">GESAMT KOSTEN</div>
+                <div id="cr-costs" style="font-size:18px;font-weight:500;font-family:var(--font-mono);color:var(--red)"></div>
+              </div>
+              <div style="background:var(--bg3);border-radius:8px;padding:12px">
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">NETTOGEWINN</div>
+                <div id="cr-profit" style="font-size:18px;font-weight:500;font-family:var(--font-mono)"></div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div style="background:var(--bg3);border-radius:8px;padding:12px">
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">ECHTE MARGE</div>
+                <div id="cr-margin" style="font-size:22px;font-weight:500;font-family:var(--font-mono)"></div>
+              </div>
+              <div style="background:var(--bg3);border-radius:8px;padding:12px">
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">BEWERTUNG</div>
+                <div id="cr-rating" style="font-size:14px;font-weight:500;font-family:var(--font-mono);margin-top:4px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PORTFOLIO TAB -->
+      <div id="tab-portfolio" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em">MEIN PORTFOLIO — AKTUELLE UHREN & VERKAUFSHISTORIE</div>
+          <button onclick="openAddPortfolio()" style="padding:8px 16px;border-radius:var(--radius-sm);border:1px solid var(--accent2);background:rgba(124,106,247,0.1);color:var(--accent);font-size:13px;cursor:pointer;font-family:var(--font-sans)">+ Uhr hinzufügen</button>
+        </div>
+
+        <!-- Stats -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:20px" id="portfolio-stats"></div>
+
+        <!-- Active -->
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:10px">IM BESTAND</div>
+        <div id="portfolio-active" style="margin-bottom:24px"></div>
+
+        <!-- Sold -->
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:10px">VERKAUFT</div>
+        <div id="portfolio-sold"></div>
+      </div>
+
+      <!-- ADD PORTFOLIO MODAL -->
+      <div id="portfolio-modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:999;align-items:center;justify-content:center;padding:20px">
+        <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:12px;padding:24px;width:100%;max-width:400px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+            <div style="font-size:15px;font-weight:500" id="pmodal-title">Uhr hinzufügen</div>
+            <button onclick="closePortfolioModal()" style="background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer">✕</button>
+          </div>
+          <div style="display:grid;gap:10px;margin-bottom:16px">
+            <div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">MODELL</div>
+              <input id="pm-name" type="text" placeholder="z.B. Seiko SKX007" style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-sans);outline:none">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">EINKAUFSPREIS (€)</div>
+                <input id="pm-buy" type="number" placeholder="140" style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+              </div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">GEKAUFT AM</div>
+                <input id="pm-date" type="date" style="width:100%;font-size:13px;height:36px;padding:0 10px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+              </div>
+            </div>
+            <div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">PLATTFORM (Einkauf)</div>
+              <select id="pm-platform" style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-sans);outline:none">
+                <option>Kleinanzeigen</option><option>eBay</option><option>Chrono24</option><option>Vinted</option><option>Flohmarkt</option><option>Privat</option>
+              </select>
+            </div>
+            <div id="pm-sell-section">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+                <input type="checkbox" id="pm-sold-cb" onchange="toggleSellFields()" style="cursor:pointer">
+                <label for="pm-sold-cb" style="font-family:var(--font-mono);font-size:11px;color:var(--text2);cursor:pointer">Bereits verkauft</label>
+              </div>
+              <div id="pm-sell-fields" style="display:none;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div>
+                  <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">VERKAUFSPREIS (€)</div>
+                  <input id="pm-sell" type="number" placeholder="310" style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+                </div>
+                <div>
+                  <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">VERKAUFT AM</div>
+                  <input id="pm-sell-date" type="date" style="width:100%;font-size:13px;height:36px;padding:0 10px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none">
+                </div>
+              </div>
+            </div>
+            <div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">NOTIZ</div>
+              <input id="pm-note" type="text" placeholder="optional..." style="width:100%;font-size:13px;height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-sans);outline:none">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end">
+            <button onclick="closePortfolioModal()" style="padding:8px 16px;border-radius:6px;border:1px solid var(--border2);background:none;color:var(--text2);font-size:13px;cursor:pointer">Abbrechen</button>
+            <button onclick="savePortfolioItem()" style="padding:8px 20px;border-radius:6px;border:1px solid var(--accent2);background:rgba(124,106,247,0.15);color:var(--accent);font-size:13px;cursor:pointer">Speichern ✓</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-settings" style="display:none">
+        <div style="max-width:500px">
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:16px">API EINSTELLUNGEN</div>
+          <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px">
+            <div style="font-size:14px;font-weight:500;margin-bottom:6px">Anthropic API Key</div>
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-bottom:14px">Hol dir einen Key auf console.anthropic.com → API Keys → Create Key<br>Kostet ca. 0,001€ pro Suche.</div>
+            <div style="display:flex;gap:8px;margin-bottom:10px">
+              <input type="password" id="key-input" placeholder="sk-ant-api03-..." style="flex:1;font-size:13px;height:38px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none;">
+              <button onclick="saveKey()" style="height:38px;padding:0 18px;border-radius:var(--radius-sm);border:1px solid var(--accent2);background:rgba(124,106,247,0.15);color:var(--accent);font-size:13px;cursor:pointer;font-family:var(--font-mono);">Speichern</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <div id="key-status" style="font-family:var(--font-mono);font-size:11px;color:var(--text3);flex:1"></div>
+              <button onclick="clearKey()" style="height:30px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:none;color:var(--text3);font-size:11px;cursor:pointer;font-family:var(--font-mono);">Key löschen</button>
+            </div>
+          </div>
+          <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px">
+            <div style="font-size:14px;font-weight:500;margin-bottom:10px">So holst du dir einen Key</div>
+            <div style="font-family:var(--font-mono);font-size:12px;color:var(--text3);line-height:1.8">
+              1. <a href="https://console.anthropic.com" target="_blank" style="color:var(--accent)">console.anthropic.com</a> öffnen<br>
+              2. Account erstellen / einloggen<br>
+              3. Links auf "API Keys" → "Create Key"<br>
+              4. Key kopieren → oben einfügen → Speichern<br>
+              5. Unter "Billing" mindestens $5 aufladen
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+let apiKey = localStorage.getItem('wft_api_key') || '';
+
+function saveKey(){
+  const val = document.getElementById('key-input').value.trim();
+  if(!val) return;
+  if(!val.startsWith('sk-ant-')){
+    document.getElementById('key-status').innerHTML='<span style="color:var(--red)">⚠ Ungültig — beginnt mit sk-ant-</span>';
+    return;
+  }
+  apiKey = val;
+  localStorage.setItem('wft_api_key', val);
+  document.getElementById('key-input').value='';
+  updateKeyStatus();
+}
+function clearKey(){
+  apiKey=''; localStorage.removeItem('wft_api_key');
+  document.getElementById('key-input').value='';
+  updateKeyStatus();
+}
+function updateKeyStatus(){
+  const ks=document.getElementById('key-status');
+  const as=document.getElementById('api-status');
+  const warn=document.getElementById('no-key-warning');
+  if(apiKey){
+    const m=apiKey.substring(0,12)+'...'+apiKey.slice(-4);
+    if(ks) ks.innerHTML='<span style="color:var(--green)">✓ '+m+'</span>';
+    if(as) as.innerHTML='<span style="color:var(--green)">✓</span>';
+    if(warn) warn.style.display='none';
+  } else {
+    if(ks) ks.innerHTML='<span style="color:var(--text3)">Kein Key</span>';
+    if(as) as.innerHTML='<span style="color:var(--amber)">!</span>';
+    if(warn) warn.style.display='block';
+  }
+}
+
+let watches=[
+  {id:1,name:'SARB033',brand:'Seiko',type:'Dress',buy:200,sell:580,margin:78,trend1y:12,trend5y:100,days:33,score:'hot',tags:['JDM','Discontinued'],sources:['Chrono24','eBay'],history:[300,370,440,490,525,560,580],isNew:false,confidence:95},
+  {id:2,name:'SKX007',brand:'Seiko',type:'Diver',buy:140,sell:310,margin:64,trend1y:9,trend5y:25,days:45,score:'hot',tags:['Discontinued','200m'],sources:['Chrono24','eBay'],history:[175,205,245,275,290,300,310],isNew:false,confidence:95},
+  {id:3,name:'SKX009 Pepsi',brand:'Seiko',type:'Diver',buy:150,sell:320,margin:62,trend1y:8,trend5y:22,days:50,score:'hot',tags:['Discontinued','Pepsi'],sources:['Chrono24','eBay'],history:[185,215,255,285,305,312,320],isNew:false,confidence:92},
+  {id:4,name:'Seiko 5 SRPD51',brand:'Seiko',type:'Sport',buy:40,sell:100,margin:72,trend1y:4,trend5y:8,days:18,score:'hot',tags:['Budget','NH35'],sources:['Kleinanzeigen','eBay','Vinted'],history:[55,65,75,85,92,97,100],isNew:false,confidence:90},
+  {id:5,name:'Prospex Turtle SRPC49',brand:'Seiko',type:'Diver',buy:100,sell:210,margin:58,trend1y:5,trend5y:14,days:25,score:'mid',tags:['200m','4R36'],sources:['Chrono24','eBay'],history:[125,145,165,185,198,205,210],isNew:false,confidence:88},
+  {id:6,name:'SARB065 Cocktail',brand:'Seiko',type:'Dress',buy:170,sell:400,margin:76,trend1y:10,trend5y:58,days:40,score:'hot',tags:['JDM','Discontinued'],sources:['Chrono24','eBay'],history:[215,265,310,350,378,390,400],isNew:false,confidence:90},
+  {id:7,name:'G-Shock DW-5600E',brand:'Casio',type:'Sport',buy:30,sell:75,margin:67,trend1y:4,trend5y:6,days:12,score:'hot',tags:['Iconic','Vintage'],sources:['eBay','Vinted','Kleinanzeigen'],history:[38,46,55,62,68,72,75],isNew:false,confidence:93},
+  {id:8,name:'Casio A168WA',brand:'Casio',type:'Vintage',buy:15,sell:45,margin:67,trend1y:5,trend5y:18,days:10,score:'hot',tags:['Iconic','Budget'],sources:['eBay','Vinted','Kleinanzeigen'],history:[20,25,32,38,42,44,45],isNew:false,confidence:92},
+  {id:9,name:'G-Shock GA-2100',brand:'Casio',type:'Sport',buy:50,sell:120,margin:60,trend1y:6,trend5y:20,days:12,score:'mid',tags:['CasiOak'],sources:['eBay','Vinted'],history:[60,75,88,100,110,116,120],isNew:false,confidence:91},
+  {id:10,name:'Orient Bambino V2',brand:'Orient',type:'Dress',buy:65,sell:150,margin:57,trend1y:3,trend5y:8,days:22,score:'mid',tags:['Manual-wind'],sources:['eBay','Kleinanzeigen'],history:[75,88,108,128,140,146,150],isNew:false,confidence:85},
+  {id:11,name:'Orient Ray III',brand:'Orient',type:'Diver',buy:75,sell:170,margin:56,trend1y:4,trend5y:10,days:28,score:'mid',tags:['200m'],sources:['eBay','Chrono24'],history:[85,102,122,145,158,165,170],isNew:false,confidence:85},
+  {id:12,name:'Seiko SNK803',brand:'Seiko',type:'Field',buy:55,sell:125,margin:64,trend1y:4,trend5y:16,days:20,score:'hot',tags:['Budget','7S26'],sources:['eBay','Vinted','Kleinanzeigen'],history:[65,78,92,106,115,121,125],isNew:false,confidence:88},
+  {id:13,name:'Citizen Eco-Drive BM8180',brand:'Citizen',type:'Dress',buy:45,sell:90,margin:50,trend1y:1,trend5y:3,days:40,score:'low',tags:['Solar'],sources:['eBay','Vinted'],history:[58,68,78,84,87,89,90],isNew:false,confidence:80},
+  {id:14,name:'King Seiko SDKA001',brand:'Seiko',type:'Dress',buy:210,sell:450,margin:70,trend1y:10,trend5y:38,days:55,score:'hot',tags:['JDM','King Seiko'],sources:['Chrono24','eBay'],history:[250,298,345,385,420,438,450],isNew:false,confidence:87},
+  {id:15,name:'Tudor Black Bay 58',brand:'Tudor',type:'Diver',buy:2700,sell:3400,margin:26,trend1y:2,trend5y:7,days:60,score:'low',tags:['Swiss','Heritage'],sources:['Chrono24'],history:[2900,3000,3100,3200,3280,3350,3400],isNew:false,confidence:92},
+  {id:16,name:'Omega Seamaster 300M',brand:'Omega',type:'Diver',buy:3100,sell:3900,margin:26,trend1y:2,trend5y:5,days:70,score:'low',tags:['Swiss','Co-Axial'],sources:['Chrono24'],history:[3300,3400,3550,3650,3750,3850,3900],isNew:false,confidence:90},
+  {id:17,name:'Prospex Samurai SRPB99',brand:'Seiko',type:'Diver',buy:110,sell:220,margin:55,trend1y:4,trend5y:10,days:28,score:'mid',tags:['Discontinued'],sources:['Chrono24','eBay'],history:[130,152,172,192,206,215,220],isNew:false,confidence:86},
+  {id:18,name:'G-Shock DW-6900',brand:'Casio',type:'Sport',buy:35,sell:85,margin:59,trend1y:3,trend5y:4,days:18,score:'mid',tags:['Vintage'],sources:['eBay','Vinted'],history:[42,52,62,70,77,82,85],isNew:false,confidence:88},
+  {id:19,name:'Seiko SNXS77',brand:'Seiko',type:'Field',buy:80,sell:180,margin:63,trend1y:6,trend5y:20,days:22,score:'hot',tags:['5 Sports','Discontinued'],sources:['eBay','Chrono24'],history:[90,108,128,150,165,174,180],isNew:false,confidence:87},
+  {id:20,name:'Casio MTP-1375',brand:'Casio',type:'Dress',buy:20,sell:55,margin:63,trend1y:3,trend5y:5,days:14,score:'hot',tags:['Budget','Quartz'],sources:['eBay','Vinted','Kleinanzeigen'],history:[25,32,40,46,50,53,55],isNew:false,confidence:82}
+];
+
+let searchedWatches=[];
+let activeTab='all',selId=null,chartInst=null;
+let sorts={all:'margin',filter:'margin',top:'margin',search:'margin',fav:'margin'};
+let loadBatches=0,isLoading=false,isSearching=false;
+
+const BATCHES=[
+  ['Seiko 6105-8110 vintage diver','Seiko SBDC031 Sumo','Seiko SPB143 Presage','Seiko SARB017 Alpinist','Seiko SRPE55'],
+  ['Hamilton Khaki Field H69439931','Hamilton Ventura H24411732','Tissot PRX T137.407','Tissot Le Locle T006.407','Longines HydroConquest L3.781'],
+  ['TAG Heuer Aquaracer WAY201A','Breitling Superocean A17375','IWC Pilot Mark XVIII IW327001','Zenith El Primero 03.2040','Swatch MoonSwatch SO33R100'],
+  ['Grand Seiko SBGA211 Snowflake','Grand Seiko SBGR017','Citizen NY0040 Promaster Diver','Bulova 96B175 Precisionist','Frederique Constant FC-303'],
+  ['Nomos Tangente 101','Junghans 027/4060 Max Bill','Mido Ocean Star M026.430','Ball NM2098C Engineer','Oris 01 733 7730 Aquis'],
+  ['Rolex Datejust 126200','Rolex Submariner 124060','Jaeger LeCoultre Q2438522','Panerai PAM00111 Luminor','Patek Philippe 5127G Calatrava']
+];
+
+function fmt(n){return n>=10000?Math.round(n/1000)+'k€':n>=1000?(n/1000).toFixed(1).replace('.',',')+'k€':n+'€';}
+function scoreLbl(s){return s==='hot'?'HOT':s==='mid'?'OK':'NICHE';}
+function scoreCls(s){return s==='hot'?'hot':s==='mid'?'mid':'low';}
+
+function confColor(c){return c>=85?'var(--green)':c>=65?'var(--amber)':'var(--red)';}
+function confLabel(c){return c>=85?'Hohe Konfidenz':c>=65?'Moderate Konfidenz':'Niedrige Konfidenz';}
+
+function buildURL(w,p){
+  const q=encodeURIComponent(w.brand+' '+w.name);
+  if(p==='ka') return 'https://www.kleinanzeigen.de/s-suchanfrage.html?keywords='+q+'&categoryId=240';
+  if(p==='eb') return 'https://www.ebay.de/sch/i.html?_nkw='+q+'&_sacat=31387';
+  if(p==='ch') return 'https://www.chrono24.de/search/index.htm?query='+q+'&redirectToSearchIndex=true&dosearch=true';
+  if(p==='vt') return 'https://www.vinted.de/catalog?search_text='+q+'&catalog[]=2169';
+  return '#';
+}
+function openLink(url){window.open(url,'_blank','noopener,noreferrer');}
+
+function buildSearchBtns(w){
+  return '<div class="search-section-label">JETZT SUCHEN AUF</div><div class="search-btns">'+
+    '<button class="search-btn" onclick="openLink(\''+buildURL(w,'ka')+'\')"><span class="sbi sbi-ka">K</span><div style="flex:1"><div class="sbtn-label">Kleinanzeigen</div><div class="sbtn-sub">gebraucht · lokal · cash</div></div><span class="sbtn-arrow">↗</span></button>'+
+    '<button class="search-btn" onclick="openLink(\''+buildURL(w,'eb')+'\')"><span class="sbi sbi-eb">e</span><div style="flex:1"><div class="sbtn-label">eBay</div><div class="sbtn-sub">alle Angebote · kein Filter</div></div><span class="sbtn-arrow">↗</span></button>'+
+    '<button class="search-btn" onclick="openLink(\''+buildURL(w,'ch')+'\')"><span class="sbi sbi-ch">C</span><div style="flex:1"><div class="sbtn-label">Chrono24</div><div class="sbtn-sub">weltweit · Händler & Privat</div></div><span class="sbtn-arrow">↗</span></button>'+
+    '<button class="search-btn" onclick="openLink(\''+buildURL(w,'vt')+'\')"><span class="sbi sbi-vt">V</span><div style="flex:1"><div class="sbtn-label">Vinted</div><div class="sbtn-sub">günstig · privat · Schnäppchen</div></div><span class="sbtn-arrow">↗</span></button>'+
+    '</div>';
+}
+
+function renderCard(w){
+  const sel=selId===w.id?'sel':'';
+  const sc=w.isNew?'new-s':scoreCls(w.score);
+  const lbl=w.isNew?'NEU':scoreLbl(w.score);
+  const conf=w.confidence||80;
+  const confCls=conf<70?' mv a':'mv g';
+  return '<div class="wc '+sel+'" onclick="selectWatch('+w.id+')">'+
+    '<div class="wc-top"><div><div class="wc-name">'+w.name+'</div><div class="wc-brand">'+w.brand+' · '+w.type+'</div></div><span class="badge '+sc+'">'+lbl+'</span></div>'+
+    '<div class="metrics">'+
+    '<div class="met"><div class="ml">EK</div><div class="mv">'+fmt(w.buy)+'</div></div>'+
+    '<div class="met"><div class="ml">VK</div><div class="mv">'+fmt(w.sell)+'</div></div>'+
+    '<div class="met"><div class="ml">MARGE</div><div class="mv g">+'+w.margin+'%</div></div>'+
+    '<div class="met"><div class="ml">GEWINN</div><div class="mv g">+'+fmt(w.sell-w.buy)+'</div></div>'+
+    '<div class="met"><div class="ml">1J</div><div class="mv p">+'+w.trend1y+'%</div></div>'+
+    '<div class="met"><div class="ml">KONFIDENZ</div><div class="'+confCls+'">'+conf+'%</div></div>'+
+    '</div><div class="srcs">'+w.sources.map(s=>'<span class="src-tag">'+s+'</span>').join('')+'</div>'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">'+
+    '<button onclick="event.stopPropagation();toggleFav('+w.id+')" style="font-size:14px;padding:3px 6px;border-radius:4px;border:1px solid var(--border2);background:none;cursor:pointer;color:'+(favorites.has(w.id)?'var(--amber)':'var(--text3)')+'">'+( favorites.has(w.id)?'★':'☆')+'</button>'+
+    '<button onclick="event.stopPropagation();openEdit('+w.id+')" style="font-size:10px;padding:3px 8px;border-radius:4px;border:1px solid var(--border2);background:none;color:var(--text3);cursor:pointer;font-family:var(--font-mono);">✏ bearbeiten</button>'+
+    '</div>'+
+    '</div>';
+}
+
+function buildSortRow(t){
+  const keys=[['margin','Marge %'],['profit','Gewinn'],['sell','VK'],['buy','EK'],['trend','Trend'],['days','Tage'],['confidence','Konfidenz']];
+  const el=document.getElementById('sort-'+t);
+  if(!el) return;
+  el.innerHTML=keys.map(([k,l])=>'<button class="sb'+(sorts[t]===k?' active':'')+'" onclick="setSort(\''+k+'\',\''+t+'\')">'+l+'</button>').join('');
+}
+
+function sortData(d,k){
+  return [...d].sort((a,b)=>{
+    if(k==='margin') return b.margin-a.margin;
+    if(k==='sell') return b.sell-a.sell;
+    if(k==='buy') return a.buy-b.buy;
+    if(k==='trend') return b.trend1y-a.trend1y;
+    if(k==='days') return a.days-b.days;
+    if(k==='profit') return (b.sell-b.buy)-(a.sell-a.buy);
+    if(k==='confidence') return (b.confidence||80)-(a.confidence||80);
+    return 0;
+  });
+}
+
+function showDetailIn(tabId,w){
+  const panel=document.getElementById('detail-'+tabId);
+  const layout=document.getElementById('layout-'+tabId);
+  if(!panel||!layout) return;
+  panel.classList.add('open'); layout.classList.add('open');
+  const conf=w.confidence||80;
+  const confBarColor=confColor(conf);
+  panel.innerHTML='<div class="dp-head"><div><div class="dp-name">'+w.name+'</div><div class="dp-brand">'+w.brand+' · '+w.type+'</div></div><button class="close-btn" onclick="closeDetail()">✕</button></div>'+
+    '<div class="dp-body">'+
+    '<div class="confidence-bar"><div class="cb-label"><span style="color:'+confBarColor+'">'+confLabel(conf)+'</span><span>'+conf+'%</span></div><div class="cb-track"><div class="cb-fill" style="width:'+conf+'%;background:'+confBarColor+'"></div></div></div>'+
+    '<div class="dp-stats">'+
+    '<div class="ds"><div class="dsl">EINKAUF (EK)</div><div class="dsv">'+fmt(w.buy)+'</div></div>'+
+    '<div class="ds"><div class="dsl">VERKAUF (VK)</div><div class="dsv">'+fmt(w.sell)+'</div></div>'+
+    '<div class="ds"><div class="dsl">MARGE</div><div class="dsv g">+'+w.margin+'%</div></div>'+
+    '<div class="ds"><div class="dsl">GEWINN</div><div class="dsv g">+'+fmt(w.sell-w.buy)+'</div></div>'+
+    '<div class="ds"><div class="dsl">1J TREND</div><div class="dsv p">+'+w.trend1y+'%</div></div>'+
+    '<div class="ds"><div class="dsl">Ø TAGE</div><div class="dsv">'+w.days+'d</div></div>'+
+    '</div>'+
+    '<div class="chart-label">PREISENTWICKLUNG 2020–2026</div>'+
+    '<div class="chart-wrap"><canvas id="dc-'+tabId+'"></canvas></div>'+
+    buildSearchBtns(w)+
+    '<div class="dp-tags">'+w.tags.map(t=>'<span class="dp-tag">'+t+'</span>').join('')+'</div></div>';
+  setTimeout(()=>{
+    const ctx=document.getElementById('dc-'+tabId);
+    if(!ctx) return;
+    if(chartInst) chartInst.destroy();
+    chartInst=new Chart(ctx,{type:'line',data:{labels:['2020','2021','2022','2023','2024','2025','2026'],datasets:[{data:w.history,borderColor:'#7C6AF7',backgroundColor:'rgba(124,106,247,0.08)',tension:0.4,fill:true,pointRadius:3,pointBackgroundColor:'#7C6AF7',pointBorderColor:'#0E0E0F',pointBorderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#55555C',font:{size:10}},grid:{color:'rgba(255,255,255,0.03)'}},y:{ticks:{color:'#55555C',font:{size:10},callback:v=>v+'€'},grid:{color:'rgba(255,255,255,0.04)'}}}}});
+  },50);
+}
+
+function hideAllDetails(){
+  ['all','filter','top','search'].forEach(t=>{
+    const p=document.getElementById('detail-'+t),l=document.getElementById('layout-'+t);
+    if(p) p.classList.remove('open');
+    if(l) l.classList.remove('open');
+  });
+}
+function getAllWatches(){return [...watches,...searchedWatches];}
+function selectWatch(id){
+  if(selId===id){selId=null;hideAllDetails();renderAll();return;}
+  selId=id;
+  const w=getAllWatches().find(x=>x.id===id);
+  renderAll(); showDetailIn(activeTab,w);
+}
+function closeDetail(){selId=null;hideAllDetails();renderAll();}
+function renderGrid(tabId,data){
+  const g=document.getElementById('grid-'+tabId),c=document.getElementById('cnt-'+tabId);
+  if(!g) return;
+  buildSortRow(tabId);
+  const sorted=sortData(data,sorts[tabId]);
+  if(c) c.textContent=sorted.length+' Modelle';
+  g.innerHTML=sorted.length?sorted.map(renderCard).join(''):'<div class="empty">// keine Ergebnisse</div>';
+}
+function getFiltered(){
+  const s=(document.getElementById('fs')?.value||'').toLowerCase();
+  const b=document.getElementById('fb')?.value||'';
+  const t=document.getElementById('ft')?.value||'';
+  const bg=document.getElementById('fbg')?.value||'';
+  const sc=document.getElementById('fsc')?.value||'';
+  return watches.filter(w=>{
+    if(s&&!w.name.toLowerCase().includes(s)&&!w.brand.toLowerCase().includes(s)) return false;
+    if(b&&w.brand!==b) return false;
+    if(t&&w.type!==t) return false;
+    if(sc&&w.score!==sc) return false;
+    if(bg){const[mn,mx]=bg.split('-').map(Number);if(w.buy<mn||w.buy>mx) return false;}
+    return true;
+  });
+}
+function updateSelects(){
+  const brands=[...new Set(watches.map(w=>w.brand))].sort();
+  const types=[...new Set(watches.map(w=>w.type))].sort();
+  const fb=document.getElementById('fb'),ft=document.getElementById('ft');
+  if(fb){const cv=fb.value;fb.innerHTML='<option value="">Alle Marken</option>'+brands.map(b=>'<option'+(b===cv?' selected':'')+'>'+b+'</option>').join('');}
+  if(ft){const cv=ft.value;ft.innerHTML='<option value="">Alle Typen</option>'+types.map(t=>'<option'+(t===cv?' selected':'')+'>'+t+'</option>').join('');}
+}
+function applyF(){renderGrid('filter',getFiltered());if(selId){const w=getAllWatches().find(x=>x.id===selId);if(w) showDetailIn('filter',w);}}
+function setSort(key,tab){
+  sorts[tab]=key; buildSortRow(tab);
+  if(tab==='all') renderGrid('all',watches);
+  else if(tab==='filter') renderGrid('filter',getFiltered());
+  else if(tab==='top') renderGrid('top',watches.filter(w=>w.score==='hot'));
+  else if(tab==='search') renderGrid('search',searchedWatches);
+}
+const TITLES={all:'Alle Uhren',search:'Uhr suchen',filter:'Filter & Suche',top:'Top Flips',fav:'Favoriten',fake:'Fake-Erkennung',negotiate:'Verhandlung',listing:'Inserat',calc:'Gewinn-Rechner',portfolio:'Portfolio',settings:'API Key'};
+function switchTab(name){
+  activeTab=name;
+  ['all','search','filter','top','fav','fake','negotiate','listing','calc','portfolio','settings'].forEach(t=>document.getElementById('tab-'+t).style.display=t===name?'block':'none');
+  document.querySelectorAll('.nav-item').forEach((b,i)=>b.classList.toggle('active',['all','search','filter','top','fav','fake','negotiate','listing','calc','portfolio','settings'][i]===name));
+  document.getElementById('topbar-title').textContent=TITLES[name]||name;
+  document.getElementById('load-btn').style.display=(['search','settings','calc','portfolio','fav','fake','negotiate','listing'].includes(name))?'none':'flex';
+  if(name==='portfolio') renderPortfolio();
+  if(name==='fav'){renderGrid('fav',getAllWatches().filter(w=>favorites.has(w.id)));updateFavBadge();}
+  renderAll();
+  if(selId){const w=getAllWatches().find(x=>x.id===selId);if(w) showDetailIn(name,w);}
+}
+
+// ── EDIT MODAL ─────────────────────────────────────────────────────
+function openEdit(id){
+  const w = getAllWatches().find(x=>x.id===id);
+  if(!w) return;
+  let modal = document.getElementById('edit-modal');
+  if(!modal){
+    modal = document.createElement('div');
+    modal.id = 'edit-modal';
+    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px';
+    modal.onclick = e => { if(e.target===modal) closeEdit(); };
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = `
+    <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:12px;padding:24px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+        <div style="font-family:var(--font-serif);font-size:18px">${w.name}</div>
+        <button onclick="closeEdit()" style="background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+        ${editField('buy','Einkaufspreis (€)',w.buy)}
+        ${editField('sell','Verkaufspreis (€)',w.sell)}
+        ${editField('trend1y','1J Trend (%)',w.trend1y)}
+        ${editField('trend5y','5J Trend (%)',w.trend5y)}
+        ${editField('days','Ø Verkaufstage',w.days)}
+        ${editField('confidence','Konfidenz (0-100)',w.confidence||80)}
+      </div>
+      <div style="margin-bottom:16px">
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:6px">NOTIZ (optional)</div>
+        <textarea id="edit-note" rows="2" style="width:100%;font-size:12px;padding:8px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);resize:none;outline:none">${w.note||''}</textarea>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button onclick="closeEdit()" style="padding:8px 16px;border-radius:6px;border:1px solid var(--border2);background:none;color:var(--text2);font-size:13px;cursor:pointer">Abbrechen</button>
+        <button onclick="saveEdit(${id})" style="padding:8px 20px;border-radius:6px;border:1px solid var(--accent2);background:rgba(124,106,247,0.15);color:var(--accent);font-size:13px;cursor:pointer;font-family:var(--font-sans)">Speichern ✓</button>
+      </div>
+      <div style="margin-top:12px;font-family:var(--font-mono);font-size:10px;color:var(--text3)">// Änderungen werden lokal gespeichert und bleiben beim Neustart erhalten</div>
+    </div>`;
+  modal.style.display='flex';
+}
+
+function editField(key, label, val){
+  return `<div><div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">${label}</div><input id="edit-${key}" type="number" value="${val}" style="width:100%;font-size:13px;height:34px;padding:0 10px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font-mono);outline:none"></div>`;
+}
+
+function closeEdit(){
+  const m=document.getElementById('edit-modal');
+  if(m) m.style.display='none';
+}
+
+function saveEdit(id){
+  const allW = getAllWatches();
+  const w = allW.find(x=>x.id===id);
+  if(!w) return;
+  const buy = parseFloat(document.getElementById('edit-buy').value)||w.buy;
+  const sell = parseFloat(document.getElementById('edit-sell').value)||w.sell;
+  w.buy = buy;
+  w.sell = sell;
+  w.margin = Math.round((sell-buy)/buy*100);
+  w.trend1y = parseFloat(document.getElementById('edit-trend1y').value)||w.trend1y;
+  w.trend5y = parseFloat(document.getElementById('edit-trend5y').value)||w.trend5y;
+  w.days = parseInt(document.getElementById('edit-days').value)||w.days;
+  w.confidence = parseInt(document.getElementById('edit-confidence').value)||w.confidence;
+  w.note = document.getElementById('edit-note').value;
+  w.score = w.margin>60?'hot':w.margin>40?'mid':'low';
+  // Persist
+  saveAllToStorage();
+  closeEdit();
+  renderAll();
+  if(selId===id) showDetailIn(activeTab, w);
+}
+
+
+
+// ── FAVORITES ──────────────────────────────────────────────────────
+let favorites = new Set();
+
+function loadFavorites(){
+  try{
+    const f = localStorage.getItem('wft_favorites');
+    if(f) favorites = new Set(JSON.parse(f));
+  }catch(e){}
+}
+
+function saveFavorites(){
+  try{ localStorage.setItem('wft_favorites', JSON.stringify([...favorites])); }catch(e){}
+}
+
+function toggleFav(id){
+  if(favorites.has(id)) favorites.delete(id);
+  else favorites.add(id);
+  saveFavorites();
+  renderAll();
+  updateFavBadge();
+}
+
+function updateFavBadge(){
+  const nb = document.getElementById('fav-badge');
+  if(!nb) return;
+  nb.textContent = favorites.size;
+  nb.style.display = favorites.size > 0 ? 'inline' : 'none';
+}
+
+// ── FAKE CHECK ─────────────────────────────────────────────────────
+let fakeImages = []; // {base64, mimeType, preview}
+let fakeHistory = [];
+let isFakeChecking = false;
+
+function handleFakeDrop(e){
+  e.preventDefault();
+  document.getElementById('fake-dropzone').style.borderColor='var(--border2)';
+  handleFakeFiles(e.dataTransfer.files);
+}
+
+function handleFakeFiles(files){
+  [...files].forEach(file=>{
+    if(!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const b64 = ev.target.result.split(',')[1];
+      fakeImages.push({base64:b64, mimeType:file.type, preview:ev.target.result});
+      renderFakePreviews();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderFakePreviews(){
+  const el = document.getElementById('fake-previews');
+  if(!fakeImages.length){el.innerHTML='';return;}
+  el.innerHTML = fakeImages.map((img,i)=>`
+    <div style="position:relative;width:80px;height:80px">
+      <img src="${img.preview}" style="width:80px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--border2)">
+      <button onclick="removeFakeImg(${i})" style="position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;border:none;background:var(--red);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1">✕</button>
+    </div>`).join('');
+  document.getElementById('fake-dropzone').style.padding = '12px';
+  document.getElementById('fake-dropzone').querySelector('div').style.display='none';
+}
+
+function removeFakeImg(i){
+  fakeImages.splice(i,1);
+  renderFakePreviews();
+  if(!fakeImages.length){
+    const dz = document.getElementById('fake-dropzone');
+    dz.style.padding='32px';
+    dz.querySelectorAll('div').forEach(d=>d.style.display='');
+  }
+}
+
+async function runFakeCheck(){
+  if(isFakeChecking) return;
+  if(!apiKey){ alert('Bitte API Key unter "API Key" eintragen!'); switchTab('settings'); return; }
+  if(!fakeImages.length){ alert('Bitte mindestens ein Foto hochladen!'); return; }
+
+  isFakeChecking = true;
+  const btn = document.getElementById('fake-btn');
+  btn.disabled=true; btn.textContent='Analysiere...';
+  setProgress(15,'AI analysiert Fotos...');
+
+  const result = document.getElementById('fake-result');
+  const inner = document.getElementById('fake-result-inner');
+  result.style.display='block';
+  inner.innerHTML='<div style="padding:20px;font-family:var(--font-mono);font-size:12px;color:var(--text3)"><span class="spinner"></span> Fotos werden analysiert...</div>';
+
+  const modelHint = document.getElementById('fake-model').value.trim();
+
+  // Build message content with all images
+  const msgContent = [
+    ...fakeImages.map(img=>({
+      type:'image',
+      source:{type:'base64', media_type:img.mimeType, data:img.base64}
+    })),
+    {
+      type:'text',
+      text:`Uhren-Authentifizierungsexperte. ${modelHint?'Modell: '+modelHint:'Erkenne Modell selbst.'}
+Analysiere die Fotos. NUR dieses JSON, kurze Antworten:
+{"model":"Modell","brand":"Marke","verdict":"echt/fake/unsicher","confidence":85,"verdict_reason":"1 Satz","red_flags":["Problem1","Problem2"],"green_flags":["OK1","OK2"],"missing_shots":["FehlendesFoto"],"details":[{"aspect":"Zifferblatt","finding":"was du siehst","ok":true},{"aspect":"Gehäuse","finding":"was du siehst","ok":true},{"aspect":"Krone","finding":"was du siehst","ok":true},{"aspect":"Gravuren","finding":"was du siehst","ok":true}],"advice":"Empfehlung in 1 Satz"}
+NUR JSON, keine Erklärung.`
+    }
+  ];
+
+  try{
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:2000,messages:[{role:'user',content:msgContent}]})
+    });
+    if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.error?.message||'Fehler '+res.status);}
+    const data = await res.json();
+    let raw='';
+    for(const b of data.content){if(b.type==='text') raw+=b.text;}
+    raw=raw.replace(/```json|```/g,'').trim();
+    const parsed = extractJSON(raw);
+    setProgress(90,'Ergebnis wird aufbereitet...');
+
+    const vColor = parsed.verdict==='echt'?'var(--green)':parsed.verdict==='fake'?'var(--red)':'var(--amber)';
+    const vBg = parsed.verdict==='echt'?'rgba(61,214,140,0.1)':parsed.verdict==='fake'?'rgba(240,96,96,0.1)':'rgba(240,168,66,0.1)';
+    const vIcon = parsed.verdict==='echt'?'✓ ECHT':parsed.verdict==='fake'?'✕ FAKE':'? UNSICHER';
+
+    let html = `
+      <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <div style="font-family:var(--font-serif);font-size:20px">${parsed.model||modelHint||'Unbekannt'}</div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-top:2px">${parsed.brand||''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3)">Konfidenz: ${parsed.confidence}%</div>
+          <div style="background:${vBg};border:1px solid ${vColor};border-radius:6px;padding:6px 16px;font-family:var(--font-mono);font-size:14px;font-weight:500;color:${vColor}">${vIcon}</div>
+        </div>
+      </div>
+      <div style="padding:14px 20px;border-bottom:1px solid var(--border);font-size:13px;line-height:1.6">${parsed.verdict_reason}</div>`;
+
+    // Confidence bar
+    html += `<div style="padding:14px 20px;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:5px"><span>KONFIDENZ DER ANALYSE</span><span>${parsed.confidence}%</span></div>
+      <div style="height:6px;background:var(--bg3);border-radius:3px;overflow:hidden"><div style="width:${parsed.confidence}%;height:100%;background:${vColor};border-radius:3px;transition:width 0.5s"></div></div>
+    </div>`;
+
+    // Red + green flags
+    if(parsed.red_flags?.length||parsed.green_flags?.length){
+      html += '<div style="padding:14px 20px;border-bottom:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr;gap:12px">';
+      if(parsed.red_flags?.length){
+        html += '<div><div style="font-family:var(--font-mono);font-size:10px;color:var(--red);margin-bottom:8px">⚠ PROBLEME GEFUNDEN</div>'+
+          parsed.red_flags.map(f=>`<div style="display:flex;gap:6px;margin-bottom:5px;font-size:12px"><span style="color:var(--red);flex-shrink:0">✕</span><span>${f}</span></div>`).join('')+'</div>';
+      }
+      if(parsed.green_flags?.length){
+        html += '<div><div style="font-family:var(--font-mono);font-size:10px;color:var(--green);margin-bottom:8px">✓ SIEHT GUT AUS</div>'+
+          parsed.green_flags.map(f=>`<div style="display:flex;gap:6px;margin-bottom:5px;font-size:12px"><span style="color:var(--green);flex-shrink:0">✓</span><span>${f}</span></div>`).join('')+'</div>';
+      }
+      html += '</div>';
+    }
+
+    // Details
+    if(parsed.details?.length){
+      html += '<div style="padding:14px 20px;border-bottom:1px solid var(--border)"><div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:10px">DETAILANALYSE</div><div style="display:grid;gap:6px">';
+      parsed.details.forEach(d=>{
+        const c = d.ok?'var(--green)':'var(--red)';
+        html += `<div style="display:flex;gap:10px;align-items:flex-start;background:var(--bg3);border-radius:6px;padding:8px 10px">
+          <span style="color:${c};font-size:14px;flex-shrink:0">${d.ok?'✓':'✕'}</span>
+          <div><div style="font-size:12px;font-weight:500">${d.aspect}</div><div style="font-size:11px;color:var(--text2);margin-top:2px">${d.finding}</div></div>
+        </div>`;
+      });
+      html += '</div></div>';
+    }
+
+    // Missing shots
+    if(parsed.missing_shots?.length){
+      html += `<div style="padding:14px 20px;border-bottom:1px solid var(--border)">
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--amber);margin-bottom:8px">📷 NOCH DIESE FOTOS ANFORDERN</div>
+        ${parsed.missing_shots.map(s=>`<div style="font-size:12px;color:var(--text2);margin-bottom:4px">→ ${s}</div>`).join('')}
+      </div>`;
+    }
+
+    // Advice
+    html += `<div style="padding:14px 20px;background:${vBg}">
+      <div style="font-family:var(--font-mono);font-size:10px;color:${vColor};margin-bottom:5px">EMPFEHLUNG</div>
+      <div style="font-size:13px;font-weight:500">${parsed.advice}</div>
+    </div>`;
+
+    inner.innerHTML = html;
+    fakeHistory.unshift({model:parsed.model||modelHint, verdict:parsed.verdict, confidence:parsed.confidence, time:new Date().toLocaleTimeString()});
+    if(fakeHistory.length>8) fakeHistory.pop();
+    renderFakeHistory();
+    fakeImages=[];
+    renderFakePreviews();
+    document.getElementById('fake-model').value='';
+    setProgress(100,'✓ Analyse abgeschlossen');
+  }catch(e){
+    inner.innerHTML=`<div style="padding:20px;font-family:var(--font-mono);font-size:12px;color:var(--red)">✕ Fehler: ${e.message}</div>`;
+    setProgress(0,'');
+  }
+  isFakeChecking=false;
+  btn.disabled=false; btn.textContent='🔍 Jetzt analysieren';
+  setTimeout(()=>setProgress(0,''),2000);
+}
+
+function renderFakeHistory(){
+  const el = document.getElementById('fake-history');
+  if(!el||!fakeHistory.length) return;
+  el.innerHTML = '<div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-bottom:8px">LETZTE CHECKS</div>'+
+    fakeHistory.map(h=>{
+      const c = h.risk==='hoch'?'var(--red)':h.risk==='mittel'?'var(--amber)':'var(--green)';
+      return `<div onclick="document.getElementById('fake-input').value='${h.query}';runFakeCheck()" style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;margin-bottom:4px;cursor:pointer">
+        <span style="font-family:var(--font-mono);font-size:11px;color:var(--text3)">${h.timestamp}</span>
+        <span style="font-size:12px;flex:1">${h.model}</span>
+        <span style="font-family:var(--font-mono);font-size:10px;color:${c};border:1px solid ${c};border-radius:4px;padding:1px 6px">${h.risk}</span>
+      </div>`;
+    }).join('');
+}
+
+// ── CALCULATOR ─────────────────────────────────────────────────────
+let currentPlatform = 'kleinanzeigen';
+const platformFees = {kleinanzeigen:0, ebay:0.13, chrono24:0.065, vinted:0.05};
+
+function setPlatform(p){
+  currentPlatform = p;
+  document.querySelectorAll('.plat-btn').forEach(b=>{
+    const isActive = b.id === 'plat-'+p;
+    b.style.border = isActive ? '1px solid var(--accent)' : '1px solid var(--border2)';
+    b.style.background = isActive ? 'rgba(124,106,247,0.15)' : 'none';
+    b.style.color = isActive ? 'var(--accent)' : 'var(--text3)';
+  });
+  calcProfit();
+}
+
+function calcProfit(){
+  const buy = parseFloat(document.getElementById('calc-buy').value)||0;
+  const sell = parseFloat(document.getElementById('calc-sell').value)||0;
+  const ship = parseFloat(document.getElementById('calc-ship').value)||0;
+  const other = parseFloat(document.getElementById('calc-other').value)||0;
+  const result = document.getElementById('calc-result');
+  if(!buy||!sell){result.style.display='none';return;}
+  result.style.display='block';
+  const fee = sell * platformFees[currentPlatform];
+  const totalCosts = buy + ship + other + fee;
+  const profit = sell - totalCosts;
+  const margin = Math.round((profit/buy)*100);
+  document.getElementById('cr-fee').textContent = '-'+fee.toFixed(2)+'€';
+  document.getElementById('cr-costs').textContent = '-'+totalCosts.toFixed(2)+'€';
+  const profEl = document.getElementById('cr-profit');
+  profEl.textContent = (profit>=0?'+':'')+profit.toFixed(2)+'€';
+  profEl.style.color = profit>=0?'var(--green)':'var(--red)';
+  const marEl = document.getElementById('cr-margin');
+  marEl.textContent = (margin>=0?'+':'')+margin+'%';
+  marEl.style.color = margin>=20?'var(--green)':margin>=0?'var(--amber)':'var(--red)';
+  const rat = document.getElementById('cr-rating');
+  if(profit<0){rat.textContent='✕ Verlust — nicht kaufen';rat.style.color='var(--red)';}
+  else if(margin>=50){rat.textContent='🔥 Sehr guter Deal';rat.style.color='var(--green)';}
+  else if(margin>=25){rat.textContent='✓ Guter Deal';rat.style.color='var(--green)';}
+  else if(margin>=10){rat.textContent='~ Okay, knapp';rat.style.color='var(--amber)';}
+  else{rat.textContent='⚠ Marge zu klein';rat.style.color='var(--amber)';}
+}
+
+// ── PORTFOLIO ──────────────────────────────────────────────────────
+let portfolio = [];
+let editingPortfolioId = null;
+
+function loadPortfolio(){
+  try{const p=localStorage.getItem('wft_portfolio');if(p) portfolio=JSON.parse(p);}catch(e){}
+}
+
+function savePortfolio(){
+  try{localStorage.setItem('wft_portfolio',JSON.stringify(portfolio));}catch(e){}
+}
+
+function openAddPortfolio(id=null){
+  editingPortfolioId = id;
+  const modal = document.getElementById('portfolio-modal');
+  const item = id!==null ? portfolio.find(p=>p.id===id) : null;
+  document.getElementById('pmodal-title').textContent = id!==null ? 'Eintrag bearbeiten' : 'Uhr hinzufügen';
+  document.getElementById('pm-name').value = item?.name||'';
+  document.getElementById('pm-buy').value = item?.buy||'';
+  document.getElementById('pm-date').value = item?.buyDate||new Date().toISOString().split('T')[0];
+  document.getElementById('pm-platform').value = item?.platform||'Kleinanzeigen';
+  document.getElementById('pm-note').value = item?.note||'';
+  const soldCb = document.getElementById('pm-sold-cb');
+  soldCb.checked = !!item?.sold;
+  document.getElementById('pm-sell').value = item?.sell||'';
+  document.getElementById('pm-sell-date').value = item?.sellDate||'';
+  toggleSellFields();
+  modal.style.display='flex';
+}
+
+function closePortfolioModal(){
+  document.getElementById('portfolio-modal').style.display='none';
+}
+
+function toggleSellFields(){
+  const show = document.getElementById('pm-sold-cb').checked;
+  document.getElementById('pm-sell-fields').style.display = show?'grid':'none';
+}
+
+function savePortfolioItem(){
+  const name = document.getElementById('pm-name').value.trim();
+  const buy = parseFloat(document.getElementById('pm-buy').value);
+  if(!name||!buy){alert('Name und Einkaufspreis sind Pflicht');return;}
+  const sold = document.getElementById('pm-sold-cb').checked;
+  const item = {
+    id: editingPortfolioId!==null ? editingPortfolioId : Date.now(),
+    name, buy,
+    buyDate: document.getElementById('pm-date').value,
+    platform: document.getElementById('pm-platform').value,
+    note: document.getElementById('pm-note').value,
+    sold,
+    sell: sold ? parseFloat(document.getElementById('pm-sell').value)||null : null,
+    sellDate: sold ? document.getElementById('pm-sell-date').value : null
+  };
+  if(editingPortfolioId!==null){
+    const idx = portfolio.findIndex(p=>p.id===editingPortfolioId);
+    if(idx>=0) portfolio[idx]=item; else portfolio.push(item);
+  } else {
+    portfolio.push(item);
+  }
+  savePortfolio();
+  closePortfolioModal();
+  renderPortfolio();
+}
+
+function deletePortfolioItem(id){
+  if(!confirm('Eintrag löschen?')) return;
+  portfolio = portfolio.filter(p=>p.id!==id);
+  savePortfolio();
+  renderPortfolio();
+}
+
+function markSold(id){
+  const item = portfolio.find(p=>p.id===id);
+  if(item) openAddPortfolio(id);
+}
+
+function renderPortfolio(){
+  const active = portfolio.filter(p=>!p.sold);
+  const sold = portfolio.filter(p=>p.sold);
+
+  // Stats
+  const totalInvested = active.reduce((s,p)=>s+p.buy,0);
+  const totalProfit = sold.reduce((s,p)=>s+(p.sell&&p.buy?(p.sell-p.buy):0),0);
+  const totalSoldValue = sold.reduce((s,p)=>s+(p.sell||0),0);
+  const avgMargin = sold.length ? Math.round(sold.reduce((s,p)=>s+(p.sell&&p.buy?((p.sell-p.buy)/p.buy*100):0),0)/sold.length) : 0;
+
+  document.getElementById('portfolio-stats').innerHTML =
+    statCard('IM BESTAND',active.length+' Uhren','') +
+    statCard('INVESTIERT',totalInvested.toFixed(0)+'€','') +
+    statCard('VERKAUFT',sold.length+' Uhren','') +
+    statCard('GESAMTGEWINN',(totalProfit>=0?'+':'')+totalProfit.toFixed(0)+'€',totalProfit>=0?'var(--green)':'var(--red)') +
+    statCard('Ø MARGE',(avgMargin>=0?'+':'')+avgMargin+'%',avgMargin>=20?'var(--green)':avgMargin>=0?'var(--amber)':'var(--red)');
+
+  // Active
+  const actEl = document.getElementById('portfolio-active');
+  if(active.length===0){
+    actEl.innerHTML='<div class="empty">// Keine Uhren im Bestand — füge deine erste Uhr hinzu</div>';
+  } else {
+    actEl.innerHTML=active.map(p=>{
+      const days = p.buyDate ? Math.round((Date.now()-new Date(p.buyDate))/86400000) : '?';
+      return `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:140px">
+          <div style="font-size:13px;font-weight:500">${p.name}</div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-top:2px">${p.platform} · ${p.buyDate||'?'} · ${days}d gehalten</div>
+          ${p.note?'<div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-top:3px">'+p.note+'</div>':''}
+        </div>
+        <div style="font-family:var(--font-mono);font-size:16px;font-weight:500">${p.buy}€</div>
+        <div style="display:flex;gap:6px">
+          <button onclick="openAddPortfolio(${p.id})" style="padding:5px 10px;border-radius:5px;border:1px solid var(--border2);background:none;color:var(--text3);font-size:11px;cursor:pointer;font-family:var(--font-mono)">✏</button>
+          <button onclick="markSold(${p.id})" style="padding:5px 10px;border-radius:5px;border:1px solid rgba(61,214,140,0.3);background:rgba(61,214,140,0.08);color:var(--green);font-size:11px;cursor:pointer;font-family:var(--font-mono)">Verkauft ✓</button>
+          <button onclick="deletePortfolioItem(${p.id})" style="padding:5px 10px;border-radius:5px;border:1px solid var(--border2);background:none;color:var(--red);font-size:11px;cursor:pointer;font-family:var(--font-mono)">✕</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Sold
+  const soldEl = document.getElementById('portfolio-sold');
+  if(sold.length===0){
+    soldEl.innerHTML='<div class="empty">// Noch keine verkauften Uhren</div>';
+  } else {
+    soldEl.innerHTML=sold.map(p=>{
+      const profit = p.sell&&p.buy ? p.sell-p.buy : null;
+      const margin = profit!==null ? Math.round(profit/p.buy*100) : null;
+      const heldDays = p.buyDate&&p.sellDate ? Math.round((new Date(p.sellDate)-new Date(p.buyDate))/86400000) : '?';
+      return `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;opacity:0.75">
+        <div style="flex:1;min-width:140px">
+          <div style="font-size:13px;font-weight:500">${p.name}</div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-top:2px">${p.platform} · ${heldDays}d gehalten · verkauft ${p.sellDate||'?'}</div>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:13px;color:var(--text3)">EK ${p.buy}€ → VK ${p.sell||'?'}€</div>
+        <div style="font-family:var(--font-mono);font-size:15px;font-weight:500;color:${profit>=0?'var(--green)':'var(--red)'}">
+          ${profit!==null?(profit>=0?'+':'')+profit+'€ ('+margin+'%)':'?'}
+        </div>
+        <button onclick="deletePortfolioItem(${p.id})" style="padding:5px 10px;border-radius:5px;border:1px solid var(--border2);background:none;color:var(--text3);font-size:11px;cursor:pointer;font-family:var(--font-mono)">✕</button>
+      </div>`;
+    }).join('');
+  }
+}
+
+function statCard(label, val, color){
+  return `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px">
+    <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:4px">${label}</div>
+    <div style="font-size:20px;font-weight:500;font-family:var(--font-mono);${color?'color:'+color:''}">${val}</div>
+  </div>`;
+}
+
+// ── LOCAL STORAGE PERSISTENCE ──────────────────────────────────────
+function saveAllToStorage(){
+  try{
+    localStorage.setItem('wft_watches', JSON.stringify(watches));
+    localStorage.setItem('wft_searched', JSON.stringify(searchedWatches));
+  }catch(e){}
+}
+
+function loadFromStorage(){
+  try{
+    const w=localStorage.getItem('wft_watches');
+    const s=localStorage.getItem('wft_searched');
+    if(w) watches=JSON.parse(w);
+    if(s) searchedWatches=JSON.parse(s);
+  }catch(e){}
+}
+
+function renderAll(){
+  renderGrid('all',watches);
+  renderGrid('filter',getFiltered());
+  renderGrid('top',watches.filter(w=>w.score==='hot'));
+  if(searchedWatches.length) renderGrid('search',searchedWatches);
+  updateSelects();
+  document.getElementById('total-count').textContent=watches.length+searchedWatches.length;
+  updateKeyStatus();
+}
+function setProgress(pct,msg){
+  document.getElementById('prog').style.width=pct+'%';
+  document.getElementById('status').innerHTML=pct>0&&pct<100?'<span class="spinner"></span> '+msg:msg;
+}
+
+async function callAPI(messages,maxTokens=900){
+  if(!apiKey) throw new Error('NO_KEY');
+  const res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:maxTokens,messages})
+  });
+  if(!res.ok){
+    const err=await res.json().catch(()=>({}));
+    if(res.status===401) throw new Error('INVALID_KEY');
+    throw new Error(err.error?.message||'Fehler '+res.status);
+  }
+  const data=await res.json();
+  let raw='';
+  for(const b of data.content){if(b.type==='text') raw+=b.text;}
+  // Strip markdown fences
+  raw = raw.replace(/```json[\s\S]*?```/g, s => s.replace(/```json\n?/,'').replace(/\n?```/,''));
+  raw = raw.replace(/```/g,'').trim();
+  return raw;
+}
+
+function extractJSON(raw) {
+  // Try direct parse first
+  try { return JSON.parse(raw); } catch(e) {}
+  // Extract first { ... } or [ ... ] block
+  const objMatch = raw.match(/\{[\s\S]*\}/);
+  const arrMatch = raw.match(/\[[\s\S]*\]/);
+  // Pick whichever comes first
+  let best = null;
+  if (objMatch && arrMatch) {
+    best = raw.indexOf(objMatch[0]) < raw.indexOf(arrMatch[0]) ? objMatch[0] : arrMatch[0];
+  } else {
+    best = (objMatch || arrMatch)?.[0];
+  }
+  if (!best) throw new Error('Kein JSON gefunden');
+  return JSON.parse(best);
+}
+
+async function lookupWatch(){
+  if(isSearching) return;
+  const input=document.getElementById('custom-search-input');
+  const query=input.value.trim();
+  if(!query) return;
+  if(!apiKey){alert('Bitte API Key unter "API Key" eintragen!');switchTab('settings');return;}
+  isSearching=true;
+  const btn=document.getElementById('custom-search-btn');
+  btn.disabled=true; btn.textContent='Suche...';
+  setProgress(20,'Suche Marktdaten für "'+query+'"...');
+  const card=document.getElementById('search-result-card');
+  card.style.display='none';
+
+  const prompt=`Du bist ein Uhren-Preisexperte. Antworte NUR mit einem JSON-Objekt, absolut kein Text davor oder danach.
+
+Modell: "${query}"
+
+PREISREGELN (kritisch wichtig):
+- buy = typischer Gebraucht-Einkaufspreis EUR auf Kleinanzeigen/eBay/Vinted (NICHT Neupreis/UVP!)
+- sell = typischer Verkaufspreis EUR auf Chrono24/eBay Sofortkauf gebraucht
+- Referenz-Preise fuer korrekte Groessenordnung: Seiko SKX007 buy=140 sell=310, Casio A168 buy=15 sell=45, G-Shock DW5600 buy=30 sell=75, Seiko SARB033 buy=200 sell=580, Rolex Sub buy=8500 sell=10500, Omega Seamaster buy=3100 sell=3900
+- margin = round((sell-buy)/buy*100)
+- NIEMALS UVP als sell verwenden!
+
+Ausgabe NUR dieses JSON-Objekt:
+{"name":"max28Z","brand":"Marke","type":"Diver/Dress/Field/Sport/Vintage/Chrono/Pilot","buy":0,"sell":0,"margin":0,"trend1y":0,"trend5y":0,"days":0,"score":"hot/mid/low","tags":["t1","t2"],"sources":["Chrono24","eBay"],"history":[0,0,0,0,0,0,0],"confidence":80,"confidence_note":"max 60 Zeichen"}
+
+confidence: 85-100=sehr bekannt viele Daten, 60-84=mittel, unter 60=wenig Daten
+Unbekannt: {"error":"unbekannt"}`;
+
+  try{
+    const raw=await callAPI([{role:'user',content:prompt}]);
+    setProgress(80,'Auswertung...');
+    const parsed=extractJSON(raw);
+    if(parsed.error){
+      card.style.display='block';
+      card.innerHTML='<div style="font-family:var(--font-mono);font-size:13px;color:var(--red)">// Modell nicht erkannt: "'+query+'" — versuche den vollständigen Namen</div>';
+    } else {
+      const maxId=Math.max(...getAllWatches().map(w=>w.id),0);
+      const newW={...parsed,id:maxId+1,isNew:true};
+      searchedWatches.push(newW);
+      saveAllToStorage();
+      setProgress(100,'✓ '+newW.name+' gefunden');
+      const conf=newW.confidence||70;
+      const confC=confColor(conf);
+      card.style.display='block';
+      card.innerHTML=
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">'+
+        '<div><div style="font-family:var(--font-serif);font-size:22px">'+newW.name+'</div>'+
+        '<div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-top:2px">'+newW.brand+' · '+newW.type+'</div></div>'+
+        '<span class="badge '+scoreCls(newW.score)+'">'+scoreLbl(newW.score)+'</span></div>'+
+        '<div style="background:var(--bg3);border-radius:6px;padding:8px 12px;margin-bottom:12px;font-family:var(--font-mono);font-size:11px">'+
+        '<div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="color:'+confC+'">'+confLabel(conf)+'</span><span style="color:'+confC+'">'+conf+'%</span></div>'+
+        '<div style="height:3px;background:var(--bg2);border-radius:2px"><div style="width:'+conf+'%;height:100%;background:'+confC+';border-radius:2px"></div></div>'+
+        (newW.confidence_note?'<div style="color:var(--text3);margin-top:5px">'+newW.confidence_note+'</div>':'')+
+        '</div>'+
+        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">'+
+        '<div class="met"><div class="ml">EK</div><div class="mv">'+fmt(newW.buy)+'</div></div>'+
+        '<div class="met"><div class="ml">VK</div><div class="mv">'+fmt(newW.sell)+'</div></div>'+
+        '<div class="met"><div class="ml">MARGE</div><div class="mv g">+'+newW.margin+'%</div></div>'+
+        '<div class="met"><div class="ml">GEWINN</div><div class="mv g">+'+fmt(newW.sell-newW.buy)+'</div></div>'+
+        '<div class="met"><div class="ml">1J TREND</div><div class="mv p">'+newW.trend1y+'%</div></div>'+
+        '<div class="met"><div class="ml">Ø TAGE</div><div class="mv">'+newW.days+'d</div></div>'+
+        '</div>'+buildSearchBtns(newW);
+      renderGrid('search',searchedWatches);
+      input.value='';
+    }
+  }catch(e){
+    card.style.display='block';
+    if(e.message==='NO_KEY') card.innerHTML='<div style="font-family:var(--font-mono);font-size:12px;color:var(--amber)">⚠ Kein API Key</div>';
+    else if(e.message==='INVALID_KEY') card.innerHTML='<div style="font-family:var(--font-mono);font-size:12px;color:var(--red)">✕ Ungültiger API Key</div>';
+    else card.innerHTML='<div style="font-family:var(--font-mono);font-size:12px;color:var(--red)">✕ '+e.message+'</div>';
+  }
+  isSearching=false; btn.disabled=false; btn.textContent='Nachschlagen →';
+  setTimeout(()=>setProgress(0,''),3000);
+}
+
+async function loadMore(){
+  if(isLoading||loadBatches>=BATCHES.length) return;
+  if(!apiKey){alert('Bitte API Key eintragen!');switchTab('settings');return;}
+  isLoading=true;
+  const btn=document.getElementById('load-btn'); btn.disabled=true;
+  const batch=BATCHES[loadBatches];
+  setProgress(10,'Lade '+batch.length+' Modelle...');
+  const prompt=`Uhren-Preisexperte. NUR JSON-Array ausgeben, kein Text davor/danach.
+
+Modelle: ${batch.join(', ')}
+
+Gebrauchtmarkt-Preise EUR 2026. WICHTIG: buy=Kleinanzeigen/eBay/Vinted Gebrauchtpreis, sell=Chrono24/eBay Sofortkauf, KEIN Neupreis!
+Referenz: Seiko SKX007 buy=140 sell=310, Casio A168 buy=15 sell=45, G-Shock DW5600 buy=30 sell=75
+
+Jedes Objekt: {"name":"max25Z","brand":"","type":"Diver/Dress/Field/Sport/Vintage/Chrono/Pilot","buy":0,"sell":0,"margin":0,"trend1y":0,"trend5y":0,"days":0,"score":"hot/mid/low","tags":["t1","t2"],"sources":["Chrono24","eBay"],"history":[0,0,0,0,0,0,0],"confidence":80,"confidence_note":""}
+NUR das JSON-Array.`;
+  try{
+    const raw=await callAPI([{role:'user',content:prompt}],1100);
+    setProgress(80,'Einbauen...');
+    const parsed=extractJSON(raw);
+    const maxId=Math.max(...getAllWatches().map(w=>w.id));
+    const newW=parsed.map((w,i)=>({...w,id:maxId+i+1,isNew:true}));
+    watches=[...watches,...newW];
+    loadBatches++;
+    setProgress(100,'✓ '+newW.length+' Modelle hinzugefügt');
+    saveAllToStorage();
+    renderAll();
+    if(loadBatches>=BATCHES.length){btn.innerHTML='✓ Alle geladen';}else{btn.disabled=false;}
+  }catch(e){
+    setProgress(0,'⚠ '+e.message); btn.disabled=false;
+  }
+  isLoading=false;
+  setTimeout(()=>setProgress(0,''),3000);
+}
+
+loadFromStorage();
+loadPortfolio();
+loadFavorites();
+updateKeyStatus();
+updateFavBadge();
+renderAll();
+</script>
+</body>
+</html>
